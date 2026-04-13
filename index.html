@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XGBoost: A Visual Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-primary: #0f0f1a;
+  --bg-secondary: #161625;
+  --bg-card: #1c1c30;
+  --bg-card-hover: #22223a;
+  --accent: #6c63ff;
+  --accent-glow: rgba(108, 99, 255, 0.3);
+  --green: #16c784;
+  --green-glow: rgba(22, 199, 132, 0.3);
+  --red: #ea3943;
+  --orange: #f5a623;
+  --cyan: #00d4ff;
+  --text-primary: #e8e8f0;
+  --text-secondary: #9595b0;
+  --text-dim: #5a5a78;
+  --border: #2a2a45;
+  --code-bg: #12121f;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* Navigation */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(15, 15, 26, 0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  transition: transform 0.3s;
+}
+nav .nav-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px;
+}
+nav .nav-logo { font-weight: 700; font-size: 0.95rem; color: var(--accent); letter-spacing: -0.02em; }
+nav .nav-links { display: flex; gap: 1.5rem; }
+nav .nav-links a {
+  color: var(--text-secondary); text-decoration: none; font-size: 0.82rem;
+  font-weight: 500; transition: color 0.2s;
+}
+nav .nav-links a:hover { color: var(--accent); }
+
+/* Sections */
+section {
+  max-width: 1100px; margin: 0 auto;
+  padding: 6rem 2rem 4rem;
+}
+section:first-of-type { padding-top: 0; }
+
+.section-label {
+  font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.15em; color: var(--accent); margin-bottom: 0.75rem;
+}
+.section-title {
+  font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em;
+  line-height: 1.2; margin-bottom: 1rem;
+}
+.section-desc {
+  font-size: 1.05rem; color: var(--text-secondary); max-width: 700px;
+  line-height: 1.8; margin-bottom: 2.5rem;
+}
+
+/* Cards */
+.viz-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  transition: border-color 0.3s;
+}
+.viz-card:hover { border-color: rgba(108, 99, 255, 0.3); }
+.viz-card h3 {
+  font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;
+}
+.viz-card p {
+  font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1.5rem;
+}
+
+/* Controls */
+.control-row {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1.5rem; flex-wrap: wrap;
+}
+.control-row label {
+  font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);
+  min-width: 120px;
+}
+.control-row .value-display {
+  font-family: var(--font-mono); font-size: 0.85rem;
+  color: var(--accent); min-width: 50px;
+}
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  background: var(--border); height: 4px; border-radius: 2px;
+  outline: none; flex: 1; max-width: 300px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+button.btn {
+  padding: 0.5rem 1.2rem; border-radius: 8px;
+  font-family: var(--font-sans); font-size: 0.82rem; font-weight: 600;
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+button.btn-primary {
+  background: var(--accent); color: white;
+}
+button.btn-primary:hover { background: #5a52e0; }
+button.btn-outline {
+  background: transparent; color: var(--accent);
+  border: 1px solid var(--accent);
+}
+button.btn-outline:hover { background: rgba(108, 99, 255, 0.1); }
+button.btn-sm { padding: 0.35rem 0.8rem; font-size: 0.78rem; }
+
+.btn-group { display: flex; gap: 0.5rem; }
+.btn-group .btn {
+  background: var(--bg-secondary); color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.btn-group .btn.active {
+  background: var(--accent); color: white; border-color: var(--accent);
+}
+
+/* Code blocks */
+pre.code-block {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem 1.5rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-top: 1.5rem;
+}
+pre.code-block .kw { color: var(--accent); }
+pre.code-block .fn { color: var(--green); }
+pre.code-block .str { color: var(--orange); }
+pre.code-block .cm { color: var(--text-dim); }
+pre.code-block .num { color: var(--cyan); }
+
+/* SVG styles */
+.tree-node circle {
+  stroke-width: 2;
+}
+.tree-link {
+  fill: none; stroke: var(--border); stroke-width: 2;
+}
+.tree-label {
+  font-family: var(--font-mono); font-size: 11px; fill: var(--text-primary);
+  text-anchor: middle;
+}
+
+/* Grid layouts */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+
+@media (max-width: 768px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .section-title { font-size: 1.7rem; }
+  section { padding: 4rem 1.2rem 3rem; }
+  nav .nav-links { display: none; }
+}
+
+/* Chart containers */
+.chart-container {
+  position: relative; width: 100%;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  padding: 1rem;
+}
+.chart-container canvas { max-width: 100%; }
+
+/* Comparison table */
+.comp-table {
+  width: 100%; border-collapse: collapse; font-size: 0.88rem;
+}
+.comp-table th {
+  text-align: left; padding: 0.8rem 1rem;
+  border-bottom: 2px solid var(--border);
+  font-weight: 600; color: var(--text-primary);
+}
+.comp-table td {
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.comp-table tr:hover td { background: rgba(108, 99, 255, 0.05); }
+
+/* Param card */
+.param-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 1.3rem;
+}
+.param-card .param-name {
+  font-family: var(--font-mono); font-size: 0.88rem;
+  color: var(--green); font-weight: 500; margin-bottom: 0.3rem;
+}
+.param-card .param-desc {
+  font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.5rem;
+}
+.param-card .param-default {
+  font-size: 0.78rem; color: var(--text-dim);
+}
+.param-card .param-default span {
+  font-family: var(--font-mono); color: var(--accent);
+}
+
+/* Hero */
+#hero {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  text-align: center; position: relative;
+  background: radial-gradient(ellipse at 50% 30%, rgba(108,99,255,0.12) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 80%, rgba(22,199,132,0.06) 0%, transparent 40%),
+              var(--bg-primary);
+}
+#hero .hero-content { max-width: 800px; padding: 2rem; }
+#hero h1 {
+  font-size: 4rem; font-weight: 900; letter-spacing: -0.04em;
+  line-height: 1.1; margin-bottom: 1rem;
+  background: linear-gradient(135deg, #e8e8f0 0%, #6c63ff 50%, #16c784 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+#hero .subtitle {
+  font-size: 1.25rem; color: var(--text-secondary); font-weight: 400;
+  margin-bottom: 0.75rem;
+}
+#hero .author {
+  font-size: 0.95rem; color: var(--text-dim); font-weight: 500;
+  margin-bottom: 3rem;
+}
+#hero .hero-trees {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none; overflow: hidden;
+}
+
+/* Annotation callout */
+.callout {
+  background: rgba(108, 99, 255, 0.08);
+  border-left: 3px solid var(--accent);
+  padding: 1rem 1.2rem; border-radius: 0 8px 8px 0;
+  margin: 1.5rem 0; font-size: 0.9rem; color: var(--text-secondary);
+}
+.callout strong { color: var(--accent); }
+
+/* Animation helpers */
+.fade-in { opacity: 0; transform: translateY(20px); transition: all 0.6s ease-out; }
+.fade-in.visible { opacity: 1; transform: translateY(0); }
+
+/* Side by side viz */
+.side-by-side { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.side-by-side > div { flex: 1; min-width: 280px; }
+
+/* Legend */
+.legend { display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-secondary); }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Sparsity visual */
+.data-grid {
+  display: grid; gap: 2px; margin: 1rem 0;
+}
+.data-cell {
+  width: 100%; aspect-ratio: 1; border-radius: 3px;
+  transition: all 0.3s;
+}
+
+/* Tree growth animation */
+.tree-growth-visual {
+  display: flex; gap: 1rem; align-items: flex-end;
+  justify-content: center; padding: 1rem 0;
+}
+.mini-tree {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+}
+.mini-tree .node {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+}
+.mini-tree .branch {
+  width: 1px; height: 12px; background: var(--border);
+}
+</style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">XGBoost Visual Guide</div>
+    <div class="nav-links">
+      <a href="#hero">Home</a>
+      <a href="#decision-trees">Decision Trees</a>
+      <a href="#ensembles">Ensembles</a>
+      <a href="#gradient-boosting">Gradient Boosting</a>
+      <a href="#learning-rate">Learning Rate</a>
+      <a href="#xgboost-innovations">XGBoost</a>
+      <a href="#overfitting">Overfitting</a>
+      <a href="#feature-importance">Features</a>
+      <a href="#hyperparams">Hyperparams</a>
+      <a href="#comparison">Comparison</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section id="hero">
+  <div class="hero-trees" id="hero-bg-canvas"></div>
+  <div class="hero-content">
+    <h1>XGBoost: A Visual Guide</h1>
+    <p class="subtitle">From Decision Trees to Gradient Boosted Ensembles</p>
+    <p class="author">Dave Liu</p>
+    <div style="display:flex; gap:1rem; justify-content:center; flex-wrap: wrap;">
+      <a href="#decision-trees" class="btn btn-primary" style="text-decoration:none; display:inline-block; padding:0.7rem 2rem; border-radius:10px; background:var(--accent); color:#fff; font-weight:600; font-size:0.9rem;">Start Exploring</a>
+      <a href="#gradient-boosting" class="btn btn-outline" style="text-decoration:none; display:inline-block; padding:0.7rem 2rem; border-radius:10px; border:1px solid var(--accent); color:var(--accent); font-weight:600; font-size:0.9rem;">Jump to Boosting</a>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Decision Trees -->
+<section id="decision-trees" class="fade-in">
+  <div class="section-label">01 / Foundation</div>
+  <div class="section-title">Decision Trees</div>
+  <div class="section-desc">A decision tree partitions feature space by asking a sequence of yes/no questions. Each internal node tests a feature, each branch follows an outcome, and each leaf assigns a prediction. Let's see one in action.</div>
+
+  <div class="viz-card">
+    <h3>Interactive Decision Tree on 2D Data</h3>
+    <p>The tree splits the space to separate two classes. Hover over nodes to see split conditions. The scatter plot on the right shows the resulting decision boundary.</p>
+    <div class="side-by-side">
+      <div>
+        <svg id="tree-svg" width="100%" viewBox="0 0 480 340"></svg>
+      </div>
+      <div>
+        <canvas id="tree-scatter" width="480" height="340"></canvas>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:1rem;">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent);"></div> Class A</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green);"></div> Class B</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(108,99,255,0.15);"></div> Region A</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(22,199,132,0.15);"></div> Region B</div>
+    </div>
+  </div>
+
+  <pre class="code-block"><span class="kw">from</span> sklearn.tree <span class="kw">import</span> <span class="fn">DecisionTreeClassifier</span>
+
+tree = <span class="fn">DecisionTreeClassifier</span>(max_depth=<span class="num">3</span>)
+tree.<span class="fn">fit</span>(X_train, y_train)
+predictions = tree.<span class="fn">predict</span>(X_test)</pre>
+</section>
+
+<!-- 3. Ensemble Methods -->
+<section id="ensembles" class="fade-in">
+  <div class="section-label">02 / Better Together</div>
+  <div class="section-title">Ensemble Methods: Why One Tree Isn't Enough</div>
+  <div class="section-desc">A single decision tree is prone to overfitting. Ensemble methods combine many weak learners into a strong one. The key insight: aggregate many rough guesses and the errors cancel out.</div>
+
+  <div class="viz-card">
+    <h3>Single Tree vs. Random Forest vs. Boosting</h3>
+    <p>Watch how the decision boundary changes as we move from a single tree to an ensemble approach. Click each tab to compare.</p>
+    <div class="btn-group" style="margin-bottom:1.5rem;">
+      <button class="btn btn-sm active" onclick="showEnsemble('single')">Single Tree</button>
+      <button class="btn btn-sm" onclick="showEnsemble('forest')">Random Forest</button>
+      <button class="btn btn-sm" onclick="showEnsemble('boosting')">Boosting</button>
+    </div>
+    <div class="chart-container" style="height: 300px;">
+      <canvas id="ensemble-canvas" width="900" height="300"></canvas>
+    </div>
+    <div id="ensemble-desc" class="callout" style="margin-top:1rem;">
+      <strong>Single Tree:</strong> High variance, jagged boundaries. Prone to overfitting the noise in training data.
+    </div>
+  </div>
+
+  <div class="viz-card">
+    <h3>Bias-Variance Tradeoff</h3>
+    <p>As model complexity increases, bias drops but variance rises. The sweet spot minimizes total error.</p>
+    <div class="chart-container" style="max-width:600px;">
+      <canvas id="bias-variance-chart"></canvas>
+    </div>
+  </div>
+
+  <div class="viz-card">
+    <h3>Adding Trees One at a Time</h3>
+    <p>Use the slider to add trees to the ensemble and watch the prediction boundary become smoother and more accurate.</p>
+    <div class="control-row">
+      <label>Number of Trees:</label>
+      <input type="range" id="n-trees-slider" min="1" max="20" value="1">
+      <span class="value-display" id="n-trees-val">1</span>
+    </div>
+    <div class="chart-container" style="height: 260px;">
+      <canvas id="add-trees-canvas" width="900" height="260"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Gradient Boosting Step by Step -->
+<section id="gradient-boosting" class="fade-in">
+  <div class="section-label">03 / The Core Algorithm</div>
+  <div class="section-title">Gradient Boosting Step by Step</div>
+  <div class="section-desc">Gradient boosting builds trees sequentially. Each new tree corrects the errors of all previous trees combined. This section walks you through each iteration on a simple 1D regression problem.</div>
+
+  <div class="viz-card">
+    <h3>Boosting Rounds: Watch Residuals Shrink</h3>
+    <p>Start with a constant prediction (the mean), then iteratively fit trees to the residuals. Each tree nudges the prediction closer to the truth.</p>
+    <div class="control-row">
+      <label>Boosting Round:</label>
+      <input type="range" id="boost-round-slider" min="0" max="10" value="0">
+      <span class="value-display" id="boost-round-val">0</span>
+      <button class="btn btn-sm btn-primary" id="boost-play-btn" onclick="playBoostAnimation()">Play</button>
+    </div>
+    <div class="control-row">
+      <label>Learning Rate:</label>
+      <input type="range" id="boost-lr-slider" min="1" max="10" value="3" step="1">
+      <span class="value-display" id="boost-lr-val">0.3</span>
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+      <div class="chart-container">
+        <div style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:0.5rem;">Prediction vs Actual</div>
+        <canvas id="boost-pred-chart" height="260"></canvas>
+      </div>
+      <div class="chart-container">
+        <div style="font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:0.5rem;">Residuals</div>
+        <canvas id="boost-resid-chart" height="260"></canvas>
+      </div>
+    </div>
+
+    <div id="boost-explanation" class="callout">
+      <strong>Round 0:</strong> We start with the simplest model: predict the mean of all y values. The residuals (actual - predicted) show how far off we are.
+    </div>
+  </div>
+
+  <div class="viz-card">
+    <h3>The Algorithm in Steps</h3>
+    <div style="display:flex; flex-direction:column; gap:1rem;">
+      <div style="display:flex; gap:1rem; align-items:flex-start;">
+        <div style="min-width:32px; height:32px; border-radius:8px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">1</div>
+        <div><strong style="color:var(--text-primary);">Initialize</strong><br><span style="font-size:0.9rem; color:var(--text-secondary);">Start with F<sub>0</sub>(x) = mean(y). This is our base prediction.</span></div>
+      </div>
+      <div style="display:flex; gap:1rem; align-items:flex-start;">
+        <div style="min-width:32px; height:32px; border-radius:8px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">2</div>
+        <div><strong style="color:var(--text-primary);">Compute Residuals</strong><br><span style="font-size:0.9rem; color:var(--text-secondary);">r<sub>i</sub> = y<sub>i</sub> - F<sub>m-1</sub>(x<sub>i</sub>). These are the negative gradients of the loss.</span></div>
+      </div>
+      <div style="display:flex; gap:1rem; align-items:flex-start;">
+        <div style="min-width:32px; height:32px; border-radius:8px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">3</div>
+        <div><strong style="color:var(--text-primary);">Fit a Tree to Residuals</strong><br><span style="font-size:0.9rem; color:var(--text-secondary);">Train a shallow decision tree h<sub>m</sub>(x) that predicts the residuals.</span></div>
+      </div>
+      <div style="display:flex; gap:1rem; align-items:flex-start;">
+        <div style="min-width:32px; height:32px; border-radius:8px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">4</div>
+        <div><strong style="color:var(--text-primary);">Update Model</strong><br><span style="font-size:0.9rem; color:var(--text-secondary);">F<sub>m</sub>(x) = F<sub>m-1</sub>(x) + &eta; &middot; h<sub>m</sub>(x), where &eta; is the learning rate.</span></div>
+      </div>
+      <div style="display:flex; gap:1rem; align-items:flex-start;">
+        <div style="min-width:32px; height:32px; border-radius:8px; background:var(--green); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">5</div>
+        <div><strong style="color:var(--text-primary);">Repeat</strong><br><span style="font-size:0.9rem; color:var(--text-secondary);">Go back to step 2. Each round the residuals get smaller.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <pre class="code-block"><span class="kw">import</span> xgboost <span class="kw">as</span> xgb
+
+model = xgb.<span class="fn">XGBRegressor</span>(
+    n_estimators=<span class="num">100</span>,
+    learning_rate=<span class="num">0.3</span>,
+    max_depth=<span class="num">3</span>
+)
+model.<span class="fn">fit</span>(X_train, y_train)
+preds = model.<span class="fn">predict</span>(X_test)</pre>
+</section>
+
+<!-- 5. Learning Rate -->
+<section id="learning-rate" class="fade-in">
+  <div class="section-label">04 / Tuning</div>
+  <div class="section-title">Learning Rate and Regularization</div>
+  <div class="section-desc">The learning rate controls how much each tree contributes. A lower rate requires more trees but often generalizes better. Think of it as taking smaller, more careful steps toward the solution.</div>
+
+  <div class="viz-card">
+    <h3>Learning Rate Comparison</h3>
+    <p>Compare how different learning rates converge. Low rates (0.05) need many trees. High rates (1.0) converge fast but can overshoot.</p>
+    <div class="control-row">
+      <label>Boosting Rounds:</label>
+      <input type="range" id="lr-rounds-slider" min="1" max="50" value="10">
+      <span class="value-display" id="lr-rounds-val">10</span>
+    </div>
+    <div class="chart-container" style="max-width: 700px;">
+      <canvas id="lr-comparison-chart" height="300"></canvas>
+    </div>
+    <div class="legend" style="margin-top:1rem;">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--red);"></div> lr = 1.0</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--orange);"></div> lr = 0.3</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent);"></div> lr = 0.1</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green);"></div> lr = 0.05</div>
+    </div>
+  </div>
+
+  <pre class="code-block"><span class="cm"># Lower learning rate + more trees = better generalization</span>
+model_careful = xgb.<span class="fn">XGBRegressor</span>(learning_rate=<span class="num">0.05</span>, n_estimators=<span class="num">500</span>)
+model_fast    = xgb.<span class="fn">XGBRegressor</span>(learning_rate=<span class="num">1.0</span>,  n_estimators=<span class="num">50</span>)</pre>
+</section>
+
+<!-- 6. XGBoost Innovations -->
+<section id="xgboost-innovations" class="fade-in">
+  <div class="section-label">05 / What Makes XGBoost Special</div>
+  <div class="section-title">XGBoost-Specific Innovations</div>
+  <div class="section-desc">XGBoost isn't just gradient boosting. It adds regularization, approximate algorithms, sparsity awareness, and engineering optimizations that make it fast and hard to overfit.</div>
+
+  <div class="grid-2">
+    <div class="viz-card">
+      <h3>Regularized Objective</h3>
+      <p>XGBoost adds L1 and L2 penalties on the leaf weights, shrinking them toward zero to prevent overfitting.</p>
+      <div class="control-row">
+        <label>L2 (lambda):</label>
+        <input type="range" id="reg-lambda-slider" min="0" max="100" value="10">
+        <span class="value-display" id="reg-lambda-val">1.0</span>
+      </div>
+      <div class="control-row">
+        <label>L1 (alpha):</label>
+        <input type="range" id="reg-alpha-slider" min="0" max="100" value="0">
+        <span class="value-display" id="reg-alpha-val">0.0</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="reg-chart" height="200"></canvas>
+      </div>
+      <div class="callout" style="margin-top:1rem;">
+        <strong>Obj = Loss + &gamma;T + &frac12;&lambda;&sum;w<sub>j</sub>&sup2; + &alpha;&sum;|w<sub>j</sub>|</strong><br>
+        T = number of leaves, w<sub>j</sub> = leaf weights
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <h3>Histogram-Based Split Finding</h3>
+      <p>Instead of testing every unique value, XGBoost buckets continuous features into quantiles and tests bucket boundaries.</p>
+      <svg id="histogram-svg" width="100%" viewBox="0 0 400 220"></svg>
+      <div class="callout" style="margin-top:1rem;">
+        <strong>Approximate algorithm:</strong> O(data &times; bins) instead of O(data &times; features &times; values). Typically 256 bins suffice.
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <h3>Sparsity-Aware Splits</h3>
+      <p>Missing values are routed to the child that reduces loss most. XGBoost learns the optimal default direction during training.</p>
+      <div id="sparsity-grid" style="max-width:320px;"></div>
+      <div class="callout" style="margin-top:1rem;">
+        <strong>Default direction:</strong> For each split, XGBoost tests sending missing values left vs right and picks the better option.
+      </div>
+    </div>
+
+    <div class="viz-card">
+      <h3>Column Subsampling</h3>
+      <p>Like random forests, XGBoost can randomly select a subset of features for each tree or split, reducing correlation between trees.</p>
+      <div id="colsample-viz"></div>
+      <div class="control-row" style="margin-top:1rem;">
+        <label>colsample_bytree:</label>
+        <input type="range" id="colsample-slider" min="2" max="8" value="6">
+        <span class="value-display" id="colsample-val">0.75</span>
+      </div>
+    </div>
+  </div>
+
+  <pre class="code-block">model = xgb.<span class="fn">XGBRegressor</span>(
+    reg_lambda=<span class="num">1.0</span>,        <span class="cm"># L2 regularization</span>
+    reg_alpha=<span class="num">0.0</span>,         <span class="cm"># L1 regularization</span>
+    colsample_bytree=<span class="num">0.8</span>, <span class="cm"># 80% of features per tree</span>
+    tree_method=<span class="str">'hist'</span>,    <span class="cm"># histogram-based splitting</span>
+    max_bin=<span class="num">256</span>,           <span class="cm"># number of bins for histograms</span>
+)</pre>
+</section>
+
+<!-- 7. Overfitting and Early Stopping -->
+<section id="overfitting" class="fade-in">
+  <div class="section-label">06 / Knowing When to Stop</div>
+  <div class="section-title">Overfitting and Early Stopping</div>
+  <div class="section-desc">More trees always reduce training loss, but at some point validation loss starts rising. Early stopping monitors validation performance and halts when it stops improving.</div>
+
+  <div class="viz-card">
+    <h3>Training vs Validation Loss</h3>
+    <p>Drag the slider to set the number of boosting rounds. The vertical line shows where early stopping would kick in.</p>
+    <div class="control-row">
+      <label>Boosting Rounds:</label>
+      <input type="range" id="early-stop-slider" min="5" max="200" value="200">
+      <span class="value-display" id="early-stop-val">200</span>
+    </div>
+    <div class="chart-container" style="max-width: 700px;">
+      <canvas id="early-stop-chart" height="300"></canvas>
+    </div>
+    <div id="early-stop-info" class="callout">
+      <strong>Early stopping at round 65:</strong> Validation loss reached its minimum here. Continuing beyond this point means memorizing noise.
+    </div>
+  </div>
+
+  <pre class="code-block">model = xgb.<span class="fn">XGBRegressor</span>(n_estimators=<span class="num">1000</span>, early_stopping_rounds=<span class="num">10</span>)
+model.<span class="fn">fit</span>(
+    X_train, y_train,
+    eval_set=[(X_val, y_val)],
+    verbose=<span class="num">False</span>
+)
+<span class="cm"># model.best_iteration gives the optimal round</span></pre>
+</section>
+
+<!-- 8. Feature Importance -->
+<section id="feature-importance" class="fade-in">
+  <div class="section-label">07 / Interpretation</div>
+  <div class="section-title">Feature Importance</div>
+  <div class="section-desc">XGBoost provides three measures of feature importance: gain (improvement in loss), cover (number of samples affected), and frequency (number of times a feature is used in splits).</div>
+
+  <div class="viz-card">
+    <h3>House Price Prediction: Feature Importance</h3>
+    <p>Toggle between different importance metrics. Gain and frequency can tell very different stories.</p>
+    <div class="btn-group" style="margin-bottom:1.5rem;">
+      <button class="btn btn-sm active" onclick="showImportance('gain')">Gain</button>
+      <button class="btn btn-sm" onclick="showImportance('cover')">Cover</button>
+      <button class="btn btn-sm" onclick="showImportance('frequency')">Frequency</button>
+    </div>
+    <div class="chart-container" style="max-width: 700px;">
+      <canvas id="importance-chart" height="320"></canvas>
+    </div>
+  </div>
+
+  <pre class="code-block">model.<span class="fn">fit</span>(X_train, y_train)
+
+<span class="cm"># Three types of importance</span>
+xgb.<span class="fn">plot_importance</span>(model, importance_type=<span class="str">'gain'</span>)
+xgb.<span class="fn">plot_importance</span>(model, importance_type=<span class="str">'cover'</span>)
+xgb.<span class="fn">plot_importance</span>(model, importance_type=<span class="str">'weight'</span>)  <span class="cm"># frequency</span></pre>
+</section>
+
+<!-- 9. Hyperparameter Cheat Sheet -->
+<section id="hyperparams" class="fade-in">
+  <div class="section-label">08 / Reference</div>
+  <div class="section-title">Hyperparameter Cheat Sheet</div>
+  <div class="section-desc">The most important hyperparameters, what they control, and sensible defaults. Tuning these is where the art of gradient boosting meets the science.</div>
+
+  <div class="grid-2" id="param-grid">
+    <!-- Filled by JS -->
+  </div>
+</section>
+
+<!-- 10. Comparison -->
+<section id="comparison" class="fade-in">
+  <div class="section-label">09 / Landscape</div>
+  <div class="section-title">XGBoost vs LightGBM vs CatBoost</div>
+  <div class="section-desc">Three dominant gradient boosting libraries. They share the core algorithm but differ in tree growth strategy, categorical handling, and performance characteristics.</div>
+
+  <div class="viz-card">
+    <h3>Tree Growth: Level-wise vs Leaf-wise</h3>
+    <p>XGBoost grows trees level by level (breadth-first). LightGBM grows the leaf with the highest loss reduction (depth-first). CatBoost uses symmetric (oblivious) trees.</p>
+    <div class="grid-3" style="margin-top:1.5rem; text-align:center;">
+      <div>
+        <svg id="level-wise-svg" viewBox="0 0 200 160" width="100%"></svg>
+        <div style="font-size:0.82rem; font-weight:600; color:var(--accent); margin-top:0.5rem;">Level-wise (XGBoost)</div>
+      </div>
+      <div>
+        <svg id="leaf-wise-svg" viewBox="0 0 200 160" width="100%"></svg>
+        <div style="font-size:0.82rem; font-weight:600; color:var(--green); margin-top:0.5rem;">Leaf-wise (LightGBM)</div>
+      </div>
+      <div>
+        <svg id="symmetric-svg" viewBox="0 0 200 160" width="100%"></svg>
+        <div style="font-size:0.82rem; font-weight:600; color:var(--orange); margin-top:0.5rem;">Symmetric (CatBoost)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="viz-card">
+    <h3>Feature Comparison</h3>
+    <table class="comp-table">
+      <thead>
+        <tr><th>Feature</th><th>XGBoost</th><th>LightGBM</th><th>CatBoost</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Tree Growth</td><td>Level-wise</td><td>Leaf-wise</td><td>Symmetric</td></tr>
+        <tr><td>Speed (large data)</td><td style="color:var(--orange);">Fast</td><td style="color:var(--green);">Fastest</td><td style="color:var(--orange);">Fast</td></tr>
+        <tr><td>Categorical Features</td><td>Manual encoding</td><td>Native (optimal split)</td><td style="color:var(--green);">Native (ordered TS)</td></tr>
+        <tr><td>Missing Values</td><td style="color:var(--green);">Learned direction</td><td style="color:var(--green);">Native</td><td style="color:var(--green);">Native</td></tr>
+        <tr><td>GPU Support</td><td style="color:var(--green);">Yes</td><td style="color:var(--green);">Yes</td><td style="color:var(--green);">Yes</td></tr>
+        <tr><td>Regularization</td><td>L1 + L2 on weights</td><td>L1 + L2 on weights</td><td>L2 + random permutations</td></tr>
+        <tr><td>Overfitting Risk</td><td>Medium</td><td style="color:var(--orange);">Higher (deep trees)</td><td style="color:var(--green);">Lower</td></tr>
+        <tr><td>Best For</td><td>General purpose</td><td>Large datasets</td><td>Categorical-heavy data</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="viz-card">
+    <h3>Approximate Training Speed</h3>
+    <p>Relative training time on a large tabular dataset (lower is better).</p>
+    <div class="chart-container" style="max-width:500px;">
+      <canvas id="speed-chart" height="200"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer style="text-align:center; padding:4rem 2rem; color:var(--text-dim); font-size:0.85rem; border-top: 1px solid var(--border);">
+  <p style="margin-bottom:0.5rem;">Built with D3.js, Chart.js, and curiosity.</p>
+  <p>Dave Liu &middot; 2026</p>
+</footer>
+
+<script>
+// ============================================================
+// UTILITIES
+// ============================================================
+const C = {
+  accent: '#6c63ff', green: '#16c784', red: '#ea3943',
+  orange: '#f5a623', cyan: '#00d4ff',
+  bgCard: '#1c1c30', bgSec: '#161625', border: '#2a2a45',
+  textPri: '#e8e8f0', textSec: '#9595b0', textDim: '#5a5a78'
+};
+
+function seededRandom(seed) {
+  let s = seed;
+  return function() { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+// Chart.js defaults
+Chart.defaults.color = C.textSec;
+Chart.defaults.borderColor = C.border;
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.display = false;
+Chart.defaults.animation.duration = 400;
+
+// Intersection Observer for fade-in
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+// ============================================================
+// 1. HERO: animated floating tree nodes
+// ============================================================
+(function drawHeroBg() {
+  const container = document.getElementById('hero-bg-canvas');
+  const svg = d3.select(container).append('svg')
+    .attr('width', '100%').attr('height', '100%')
+    .style('position','absolute').style('top','0').style('left','0')
+    .style('opacity', 0.15);
+  const rng = seededRandom(42);
+  const nodes = Array.from({length: 35}, (_, i) => ({
+    x: rng() * 100, y: rng() * 100, r: 3 + rng() * 5,
+    dx: (rng() - 0.5) * 0.02, dy: (rng() - 0.5) * 0.02
+  }));
+  const g = svg.append('g');
+  // edges
+  for (let i = 0; i < nodes.length - 1; i += 2) {
+    g.append('line')
+      .attr('x1', nodes[i].x + '%').attr('y1', nodes[i].y + '%')
+      .attr('x2', nodes[i+1].x + '%').attr('y2', nodes[i+1].y + '%')
+      .attr('stroke', C.accent).attr('stroke-width', 1).attr('opacity', 0.4);
+  }
+  nodes.forEach(n => {
+    g.append('circle')
+      .attr('cx', n.x + '%').attr('cy', n.y + '%').attr('r', n.r)
+      .attr('fill', rng() > 0.5 ? C.accent : C.green).attr('opacity', 0.6);
+  });
+})();
+
+// ============================================================
+// 2. DECISION TREE: interactive tree + scatter
+// ============================================================
+(function drawDecisionTree() {
+  const rng = seededRandom(7);
+  // Generate 2D data with two classes
+  const data = [];
+  for (let i = 0; i < 60; i++) {
+    const x = rng() * 10, y = rng() * 10;
+    // Non-linear boundary
+    const cls = (x > 5 && y > 4) || (x < 3 && y < 6) ? 1 : 0;
+    data.push({ x, y, cls: rng() < 0.1 ? 1 - cls : cls }); // 10% noise
+  }
+
+  // Simple decision tree (hardcoded splits to match data)
+  const tree = {
+    feature: 'x', threshold: 5, label: 'x < 5?',
+    left: {
+      feature: 'y', threshold: 6, label: 'y < 6?',
+      left: { prediction: 0, label: 'A', leaf: true },
+      right: { prediction: 1, label: 'B', leaf: true }
+    },
+    right: {
+      feature: 'y', threshold: 4, label: 'y < 4?',
+      left: { prediction: 0, label: 'A', leaf: true },
+      right: { prediction: 1, label: 'B', leaf: true }
+    }
+  };
+
+  // Draw tree with D3
+  const svg = d3.select('#tree-svg');
+  const w = 480, h = 340;
+
+  function layoutTree(node, x, y, dx, depth) {
+    node.px = x; node.py = y; node.depth = depth;
+    if (!node.leaf) {
+      node.left && layoutTree(node.left, x - dx, y + 80, dx * 0.55, depth + 1);
+      node.right && layoutTree(node.right, x + dx, y + 80, dx * 0.55, depth + 1);
+    }
+  }
+  layoutTree(tree, w / 2, 40, 140, 0);
+
+  function drawNode(node) {
+    if (!node.leaf) {
+      // edges
+      if (node.left) svg.append('line').attr('x1',node.px).attr('y1',node.py).attr('x2',node.left.px).attr('y2',node.left.py).attr('stroke',C.border).attr('stroke-width',2);
+      if (node.right) svg.append('line').attr('x1',node.px).attr('y1',node.py).attr('x2',node.right.px).attr('y2',node.right.py).attr('stroke',C.border).attr('stroke-width',2);
+      // yes/no labels
+      if (node.left) svg.append('text').attr('x',(node.px+node.left.px)/2-12).attr('y',(node.py+node.left.py)/2-4).text('Yes').attr('fill',C.green).attr('font-size','10px').attr('font-family','Inter');
+      if (node.right) svg.append('text').attr('x',(node.px+node.right.px)/2+4).attr('y',(node.py+node.right.py)/2-4).text('No').attr('fill',C.red).attr('font-size','10px').attr('font-family','Inter');
+      drawNode(node.left);
+      drawNode(node.right);
+    }
+    // node circle
+    const isLeaf = node.leaf;
+    svg.append('circle').attr('cx',node.px).attr('cy',node.py).attr('r', isLeaf ? 22 : 28)
+      .attr('fill', isLeaf ? (node.prediction === 1 ? 'rgba(22,199,132,0.2)' : 'rgba(108,99,255,0.2)') : C.bgCard)
+      .attr('stroke', isLeaf ? (node.prediction === 1 ? C.green : C.accent) : C.textSec).attr('stroke-width', 2);
+    svg.append('text').attr('x',node.px).attr('y',node.py + 4).text(node.label)
+      .attr('fill', C.textPri).attr('font-size', isLeaf ? '13px' : '11px').attr('font-weight', isLeaf ? '700' : '500')
+      .attr('text-anchor','middle').attr('font-family','JetBrains Mono, monospace');
+  }
+  drawNode(tree);
+
+  // Draw scatter plot with decision boundary
+  const canvas = document.getElementById('tree-scatter');
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width, ch = canvas.height;
+
+  function predict(x, y) {
+    if (x < 5) return y < 6 ? 0 : 1;
+    else return y < 4 ? 0 : 1;
+  }
+
+  // Decision boundary background
+  const res = 4;
+  for (let px = 0; px < cw; px += res) {
+    for (let py = 0; py < ch; py += res) {
+      const fx = (px / cw) * 10, fy = 10 - (py / ch) * 10;
+      const pred = predict(fx, fy);
+      ctx.fillStyle = pred === 1 ? 'rgba(22,199,132,0.1)' : 'rgba(108,99,255,0.1)';
+      ctx.fillRect(px, py, res, res);
+    }
+  }
+  // Decision boundary lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+  // x = 5
+  ctx.beginPath(); ctx.moveTo(cw * 0.5, 0); ctx.lineTo(cw * 0.5, ch); ctx.stroke();
+  // y = 6 for x < 5
+  ctx.beginPath(); ctx.moveTo(0, ch * (1 - 6/10)); ctx.lineTo(cw * 0.5, ch * (1 - 6/10)); ctx.stroke();
+  // y = 4 for x >= 5
+  ctx.beginPath(); ctx.moveTo(cw * 0.5, ch * (1 - 4/10)); ctx.lineTo(cw, ch * (1 - 4/10)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Data points
+  data.forEach(d => {
+    const px = (d.x / 10) * cw, py = (1 - d.y / 10) * ch;
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = d.cls === 1 ? C.green : C.accent;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+
+  // Axis labels
+  ctx.fillStyle = C.textDim; ctx.font = '11px Inter';
+  ctx.fillText('x', cw - 15, ch - 8);
+  ctx.fillText('y', 8, 15);
+})();
+
+// ============================================================
+// 3. ENSEMBLE: tabs + bias-variance + add-trees
+// ============================================================
+let currentEnsemble = 'single';
+
+// Generate a dataset for ensemble demos
+const ensRng = seededRandom(123);
+const ensData = [];
+for (let i = 0; i < 80; i++) {
+  const x = ensRng() * 10, y = ensRng() * 10;
+  const cls = Math.sin(x * 0.8) + Math.cos(y * 0.6) + ensRng() * 0.6 > 0.5 ? 1 : 0;
+  ensData.push({ x, y, cls });
+}
+
+function drawEnsembleCanvas(mode) {
+  currentEnsemble = mode;
+  const canvas = document.getElementById('ensemble-canvas');
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width, ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  // Different "boundaries" for each mode
+  function predictSingle(x, y) {
+    // Simple angular splits
+    if (x < 4.5) return y < 5.5 ? 0 : 1;
+    if (x < 7) return y < 3 ? 1 : 0;
+    return 1;
+  }
+  function predictForest(x, y) {
+    // Smoother
+    const v = Math.sin(x * 0.75) * 2 + Math.cos(y * 0.6) * 2 + 0.3;
+    return v > 2.0 ? 1 : 0;
+  }
+  function predictBoosting(x, y) {
+    // Smoothest, closest to true boundary
+    const v = Math.sin(x * 0.8) + Math.cos(y * 0.6);
+    return v > 0.5 ? 1 : 0;
+  }
+  const predictor = mode === 'single' ? predictSingle : mode === 'forest' ? predictForest : predictBoosting;
+
+  // Background
+  const res = 4;
+  for (let px = 0; px < cw; px += res) {
+    for (let py = 0; py < ch; py += res) {
+      const fx = (px / cw) * 10, fy = 10 - (py / ch) * 10;
+      const pred = predictor(fx, fy);
+      ctx.fillStyle = pred === 1 ? 'rgba(22,199,132,0.12)' : 'rgba(108,99,255,0.12)';
+      ctx.fillRect(px, py, res, res);
+    }
+  }
+
+  // Data points
+  ensData.forEach(d => {
+    const px = (d.x / 10) * cw, py = (1 - d.y / 10) * ch;
+    ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2);
+    ctx.fillStyle = d.cls === 1 ? C.green : C.accent;
+    ctx.fill();
+  });
+
+  // Labels
+  ctx.fillStyle = C.textDim; ctx.font = 'bold 13px Inter';
+  const title = mode === 'single' ? 'Single Tree' : mode === 'forest' ? 'Random Forest (100 trees)' : 'Gradient Boosting (100 rounds)';
+  ctx.fillText(title, 12, 20);
+
+  // Update description
+  const descs = {
+    single: '<strong>Single Tree:</strong> High variance, jagged boundaries. Prone to overfitting the noise in training data.',
+    forest: '<strong>Random Forest:</strong> Averages many independent trees. Smoother boundary, reduced variance, but each tree sees the same problem.',
+    boosting: '<strong>Gradient Boosting:</strong> Trees are added sequentially, each correcting prior errors. Typically achieves the lowest test error.'
+  };
+  document.getElementById('ensemble-desc').innerHTML = descs[mode];
+
+  // Update buttons
+  document.querySelectorAll('#ensembles .btn-group .btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.toLowerCase().includes(mode === 'single' ? 'single' : mode === 'forest' ? 'forest' : 'boosting'));
+  });
+}
+window.showEnsemble = drawEnsembleCanvas;
+drawEnsembleCanvas('single');
+
+// Bias-variance chart
+(function() {
+  const ctx = document.getElementById('bias-variance-chart').getContext('2d');
+  const xs = Array.from({length: 50}, (_, i) => i + 1);
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: xs,
+      datasets: [
+        { label: 'Bias²', data: xs.map(x => 6 / (x + 0.5)), borderColor: C.accent, borderWidth: 2, pointRadius: 0, tension: 0.4 },
+        { label: 'Variance', data: xs.map(x => 0.1 + 0.003 * x * x / 5), borderColor: C.red, borderWidth: 2, pointRadius: 0, tension: 0.4 },
+        { label: 'Total Error', data: xs.map(x => 6 / (x + 0.5) + 0.1 + 0.003 * x * x / 5), borderColor: C.green, borderWidth: 2.5, pointRadius: 0, tension: 0.4, borderDash: [6, 3] }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, labels: { boxWidth: 12, usePointStyle: true, pointStyle: 'line', padding: 16 } }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Model Complexity', color: C.textDim }, ticks: { display: false } },
+        y: { title: { display: true, text: 'Error', color: C.textDim }, min: 0 }
+      }
+    }
+  });
+})();
+
+// Add-trees canvas
+function drawAddTrees(nTrees) {
+  const canvas = document.getElementById('add-trees-canvas');
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width, ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const rng2 = seededRandom(42);
+
+  function boostedPredict(x, y, n) {
+    // Simulate boosting getting smoother with more trees
+    const base = Math.sin(x * 0.8) + Math.cos(y * 0.6);
+    const noise = n < 5 ? (rng2(), (seededRandom(n * 137)() - 0.5) * (3 - n * 0.4)) : 0;
+    const smooth = 1 - Math.exp(-n * 0.25);
+    const raw = base * smooth + (1 - smooth) * (x > 5 ? 1 : -1);
+    return raw > 0.3 ? 1 : 0;
+  }
+
+  const res = 5;
+  for (let px = 0; px < cw; px += res) {
+    for (let py = 0; py < ch; py += res) {
+      const fx = (px / cw) * 10, fy = 10 - (py / ch) * 10;
+      const pred = boostedPredict(fx, fy, nTrees);
+      ctx.fillStyle = pred === 1 ? 'rgba(22,199,132,0.12)' : 'rgba(108,99,255,0.12)';
+      ctx.fillRect(px, py, res, res);
+    }
+  }
+
+  ensData.forEach(d => {
+    const px = (d.x / 10) * cw, py = (1 - d.y / 10) * ch;
+    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = d.cls === 1 ? C.green : C.accent; ctx.fill();
+  });
+
+  ctx.fillStyle = C.textDim; ctx.font = 'bold 12px Inter';
+  ctx.fillText(`${nTrees} tree${nTrees > 1 ? 's' : ''}`, 12, 20);
+}
+
+document.getElementById('n-trees-slider').addEventListener('input', function() {
+  const v = +this.value;
+  document.getElementById('n-trees-val').textContent = v;
+  drawAddTrees(v);
+});
+drawAddTrees(1);
+
+// ============================================================
+// 4. GRADIENT BOOSTING STEP BY STEP
+// ============================================================
+(function() {
+  const rng = seededRandom(99);
+  // Generate 1D regression data: y = sin(x) + noise
+  const N = 25;
+  const xData = Array.from({length: N}, (_, i) => 0.5 + i * 0.38);
+  const yTrue = xData.map(x => 2 * Math.sin(x * 0.8) + 0.5 * Math.cos(x * 1.5) + 3);
+  const yData = yTrue.map(y => y + (rng() - 0.5) * 0.8);
+  const xSmooth = Array.from({length: 80}, (_, i) => 0.3 + i * 0.12);
+
+  const yMean = yData.reduce((a, b) => a + b, 0) / N;
+
+  // Simulate boosting: each round fits a simple function to residuals
+  function computeBoost(nRounds, lr) {
+    const preds = new Array(N).fill(yMean);
+    const smoothPreds = new Array(80).fill(yMean);
+    const residHistory = [yData.map((y, i) => y - preds[i])];
+    const predHistory = [preds.slice()];
+    const smoothHistory = [smoothPreds.slice()];
+
+    for (let r = 0; r < nRounds; r++) {
+      const resids = yData.map((y, i) => y - preds[i]);
+      // Fit a simple piecewise function to residuals (simulate a shallow tree)
+      // Use 3-4 split points
+      const splits = [3, 5.5, 7.5];
+      const regions = [[], [], [], []];
+      const regionSmooth = [[], [], [], []];
+
+      xData.forEach((x, i) => {
+        const ri = x < splits[0] ? 0 : x < splits[1] ? 1 : x < splits[2] ? 2 : 3;
+        regions[ri].push(resids[i]);
+      });
+
+      const regionMeans = regions.map(r => r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0);
+
+      xData.forEach((x, i) => {
+        const ri = x < splits[0] ? 0 : x < splits[1] ? 1 : x < splits[2] ? 2 : 3;
+        preds[i] += lr * regionMeans[ri];
+      });
+
+      xSmooth.forEach((x, i) => {
+        const ri = x < splits[0] ? 0 : x < splits[1] ? 1 : x < splits[2] ? 2 : 3;
+        smoothPreds[i] += lr * regionMeans[ri];
+      });
+
+      residHistory.push(yData.map((y, i) => y - preds[i]));
+      predHistory.push(preds.slice());
+      smoothHistory.push(smoothPreds.slice());
+    }
+    return { residHistory, predHistory, smoothHistory };
+  }
+
+  let predChart, residChart;
+
+  function initCharts() {
+    const predCtx = document.getElementById('boost-pred-chart').getContext('2d');
+    const residCtx = document.getElementById('boost-resid-chart').getContext('2d');
+
+    predChart = new Chart(predCtx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          { label: 'Actual', data: xData.map((x, i) => ({x, y: yData[i]})), backgroundColor: C.accent, pointRadius: 5, pointStyle: 'circle', order: 2 },
+          { label: 'Prediction', data: xSmooth.map((x, i) => ({x, y: yMean})), showLine: true, borderColor: C.green, borderWidth: 2.5, pointRadius: 0, tension: 0.3, order: 1 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: true, labels: { boxWidth: 10, usePointStyle: true, padding: 12 } } },
+        scales: { x: { min: 0, max: 10, title: { display: true, text: 'x', color: C.textDim } }, y: { min: 0, max: 7, title: { display: true, text: 'y', color: C.textDim } } }
+      }
+    });
+
+    residChart = new Chart(residCtx, {
+      type: 'bar',
+      data: {
+        labels: xData.map(x => x.toFixed(1)),
+        datasets: [{ label: 'Residuals', data: yData.map(y => y - yMean), backgroundColor: yData.map(y => y - yMean > 0 ? C.green : C.red) }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { x: { ticks: { maxRotation: 0, maxTicksLimit: 10 } }, y: { min: -3, max: 3 } }
+      }
+    });
+  }
+
+  function updateBoost(round, lr) {
+    const result = computeBoost(round, lr);
+    const preds = result.smoothHistory[round];
+    const resids = result.residHistory[round];
+
+    predChart.data.datasets[1].data = xSmooth.map((x, i) => ({x, y: preds[i]}));
+    predChart.update();
+
+    residChart.data.datasets[0].data = resids;
+    residChart.data.datasets[0].backgroundColor = resids.map(r => r > 0 ? C.green : C.red);
+    residChart.update();
+
+    const maxResid = Math.max(...resids.map(Math.abs)).toFixed(2);
+    const explanations = [
+      `<strong>Round 0:</strong> We start with the simplest model: predict the mean (${yMean.toFixed(2)}) for all points. Max residual: ${maxResid}`,
+      `<strong>Round 1:</strong> First tree fitted to residuals. The prediction curve starts taking shape. Max residual: ${maxResid}`,
+      `<strong>Round 2:</strong> Second tree corrects remaining errors. Notice the residual bars getting shorter. Max residual: ${maxResid}`,
+    ];
+    document.getElementById('boost-explanation').innerHTML =
+      explanations[round] || `<strong>Round ${round}:</strong> After ${round} boosting rounds with lr=${lr}. Max residual: ${maxResid}. The prediction curve increasingly matches the data.`;
+  }
+
+  initCharts();
+
+  const roundSlider = document.getElementById('boost-round-slider');
+  const lrSlider = document.getElementById('boost-lr-slider');
+
+  roundSlider.addEventListener('input', function() {
+    const round = +this.value;
+    const lr = +lrSlider.value / 10;
+    document.getElementById('boost-round-val').textContent = round;
+    updateBoost(round, lr);
+  });
+
+  lrSlider.addEventListener('input', function() {
+    const lr = +this.value / 10;
+    const round = +roundSlider.value;
+    document.getElementById('boost-lr-val').textContent = lr.toFixed(1);
+    updateBoost(round, lr);
+  });
+
+  // Play button
+  window.playBoostAnimation = function() {
+    const btn = document.getElementById('boost-play-btn');
+    btn.disabled = true; btn.textContent = 'Playing...';
+    let round = 0;
+    roundSlider.value = 0;
+    const lr = +lrSlider.value / 10;
+    const interval = setInterval(() => {
+      document.getElementById('boost-round-val').textContent = round;
+      roundSlider.value = round;
+      updateBoost(round, lr);
+      round++;
+      if (round > 10) {
+        clearInterval(interval);
+        btn.disabled = false; btn.textContent = 'Play';
+      }
+    }, 600);
+  };
+})();
+
+// ============================================================
+// 5. LEARNING RATE COMPARISON
+// ============================================================
+(function() {
+  const ctx = document.getElementById('lr-comparison-chart').getContext('2d');
+  const lrs = [1.0, 0.3, 0.1, 0.05];
+  const colors = [C.red, C.orange, C.accent, C.green];
+
+  function computeLoss(lr, nRounds) {
+    const losses = [];
+    let loss = 5.0;
+    for (let i = 0; i < nRounds; i++) {
+      const decay = lr > 0.5 ? 0.7 : 0.85;
+      loss = loss * (1 - lr * (1 - decay)) + (lr > 0.5 ? 0.02 * Math.sin(i * 0.5) : 0);
+      loss = Math.max(loss, lr > 0.5 ? 0.3 + 0.15 * lr : 0.05);
+      losses.push(loss);
+    }
+    return losses;
+  }
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array.from({length: 50}, (_, i) => i + 1),
+      datasets: lrs.map((lr, idx) => ({
+        label: `lr = ${lr}`,
+        data: computeLoss(lr, 50),
+        borderColor: colors[idx],
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.3
+      }))
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: 'Boosting Rounds', color: C.textDim } },
+        y: { title: { display: true, text: 'Validation Loss', color: C.textDim }, min: 0, max: 5.5 }
+      }
+    }
+  });
+
+  document.getElementById('lr-rounds-slider').addEventListener('input', function() {
+    const n = +this.value;
+    document.getElementById('lr-rounds-val').textContent = n;
+    chart.data.labels = Array.from({length: n}, (_, i) => i + 1);
+    chart.data.datasets.forEach((ds, idx) => {
+      ds.data = computeLoss(lrs[idx], n);
+    });
+    chart.update();
+  });
+})();
+
+// ============================================================
+// 6. XGBOOST INNOVATIONS
+// ============================================================
+
+// Regularization chart
+(function() {
+  const ctx = document.getElementById('reg-chart').getContext('2d');
+  const baseWeights = [2.5, -1.8, 3.2, -0.5, 1.9, -2.1, 0.8, -1.3];
+  const labels = baseWeights.map((_, i) => `w${i + 1}`);
+
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Leaf Weights',
+        data: baseWeights.slice(),
+        backgroundColor: baseWeights.map(w => w > 0 ? C.accent : C.red),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { min: -4, max: 4 } }
+    }
+  });
+
+  function updateReg() {
+    const lambda = +document.getElementById('reg-lambda-slider').value / 10;
+    const alpha = +document.getElementById('reg-alpha-slider').value / 10;
+    document.getElementById('reg-lambda-val').textContent = lambda.toFixed(1);
+    document.getElementById('reg-alpha-val').textContent = alpha.toFixed(1);
+
+    const newWeights = baseWeights.map(w => {
+      // L2 shrinks proportionally, L1 pushes toward zero
+      let shrunk = w / (1 + lambda);
+      if (Math.abs(shrunk) < alpha * 0.3) shrunk = 0;
+      else shrunk -= Math.sign(shrunk) * alpha * 0.15;
+      return shrunk;
+    });
+
+    chart.data.datasets[0].data = newWeights;
+    chart.data.datasets[0].backgroundColor = newWeights.map(w => Math.abs(w) < 0.01 ? C.textDim : w > 0 ? C.accent : C.red);
+    chart.update();
+  }
+
+  document.getElementById('reg-lambda-slider').addEventListener('input', updateReg);
+  document.getElementById('reg-alpha-slider').addEventListener('input', updateReg);
+})();
+
+// Histogram split finding SVG
+(function() {
+  const svg = d3.select('#histogram-svg');
+  const rng = seededRandom(77);
+  const values = Array.from({length: 60}, () => rng() * 10).sort((a, b) => a - b);
+  const nBins = 8;
+  const binWidth = 10 / nBins;
+  const bins = Array.from({length: nBins}, () => 0);
+  values.forEach(v => { const b = Math.min(Math.floor(v / binWidth), nBins - 1); bins[b]++; });
+  const maxBin = Math.max(...bins);
+
+  // Draw bins
+  const barW = 40, barGap = 6, baseY = 180, maxH = 120;
+  const startX = (400 - nBins * (barW + barGap)) / 2;
+
+  bins.forEach((count, i) => {
+    const h = (count / maxBin) * maxH;
+    const x = startX + i * (barW + barGap);
+    svg.append('rect').attr('x', x).attr('y', baseY - h).attr('width', barW).attr('height', h)
+      .attr('fill', i === 3 ? C.green : C.accent).attr('rx', 3).attr('opacity', 0.7);
+    svg.append('text').attr('x', x + barW / 2).attr('y', baseY + 15).text((i * binWidth).toFixed(1))
+      .attr('fill', C.textDim).attr('font-size', '9px').attr('text-anchor', 'middle').attr('font-family', 'JetBrains Mono');
+    svg.append('text').attr('x', x + barW / 2).attr('y', baseY - h - 5).text(count)
+      .attr('fill', C.textSec).attr('font-size', '10px').attr('text-anchor', 'middle').attr('font-family', 'Inter');
+  });
+
+  // Split line
+  const splitX = startX + 3 * (barW + barGap) + barW;
+  svg.append('line').attr('x1', splitX).attr('y1', 20).attr('x2', splitX).attr('y2', baseY)
+    .attr('stroke', C.red).attr('stroke-width', 2).attr('stroke-dasharray', '4,3');
+  svg.append('text').attr('x', splitX + 5).attr('y', 35).text('Best split')
+    .attr('fill', C.red).attr('font-size', '11px').attr('font-family', 'Inter').attr('font-weight', '600');
+
+  // Dots for raw data
+  values.forEach(v => {
+    svg.append('circle').attr('cx', startX + (v / 10) * (nBins * (barW + barGap) - barGap)).attr('cy', baseY + 30)
+      .attr('r', 2).attr('fill', C.textDim);
+  });
+  svg.append('text').attr('x', 200).attr('y', baseY + 48).text('Raw feature values')
+    .attr('fill', C.textDim).attr('font-size', '10px').attr('text-anchor', 'middle').attr('font-family', 'Inter');
+})();
+
+// Sparsity grid
+(function() {
+  const container = document.getElementById('sparsity-grid');
+  const rng = seededRandom(55);
+  const rows = 6, cols = 8;
+  const grid = document.createElement('div');
+  grid.style.cssText = `display:grid; grid-template-columns:repeat(${cols}, 1fr); gap:3px;`;
+  for (let i = 0; i < rows * cols; i++) {
+    const cell = document.createElement('div');
+    const isMissing = rng() < 0.25;
+    cell.style.cssText = `width:100%; aspect-ratio:1; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:9px; font-family:JetBrains Mono;`;
+    if (isMissing) {
+      cell.style.background = 'rgba(234,57,67,0.15)';
+      cell.style.border = `1px dashed ${C.red}`;
+      cell.style.color = C.red;
+      cell.textContent = 'NaN';
+    } else {
+      cell.style.background = 'rgba(108,99,255,0.12)';
+      cell.style.border = `1px solid ${C.border}`;
+      cell.style.color = C.textSec;
+      cell.textContent = (rng() * 10).toFixed(1);
+    }
+    grid.appendChild(cell);
+  }
+  container.appendChild(grid);
+
+  // Feature labels
+  const labels = document.createElement('div');
+  labels.style.cssText = 'display:flex; justify-content:space-between; margin-top:4px;';
+  for (let i = 0; i < cols; i++) {
+    const l = document.createElement('span');
+    l.style.cssText = `font-size:9px; color:${C.textDim}; font-family:JetBrains Mono;`;
+    l.textContent = `f${i}`;
+    labels.appendChild(l);
+  }
+  container.appendChild(labels);
+})();
+
+// Column subsampling
+(function() {
+  const container = document.getElementById('colsample-viz');
+  function drawColSample(frac) {
+    container.innerHTML = '';
+    const nFeatures = 8;
+    const nSelected = Math.round(frac * nFeatures);
+    const rng = seededRandom(42);
+    const selected = new Set();
+    while (selected.size < nSelected) selected.add(Math.floor(rng() * nFeatures));
+
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap;';
+    for (let i = 0; i < nFeatures; i++) {
+      const col = document.createElement('div');
+      const active = selected.has(i);
+      col.style.cssText = `flex:1; min-width:30px; text-align:center; padding:0.6rem 0.2rem; border-radius:8px;
+        background:${active ? 'rgba(108,99,255,0.2)' : 'rgba(90,90,120,0.1)'};
+        border:1px solid ${active ? C.accent : C.border};
+        opacity:${active ? 1 : 0.35}; transition: all 0.3s;`;
+      col.innerHTML = `<div style="font-family:JetBrains Mono; font-size:10px; color:${active ? C.accent : C.textDim};">f${i}</div>`;
+      grid.appendChild(col);
+    }
+    container.appendChild(grid);
+  }
+
+  const slider = document.getElementById('colsample-slider');
+  slider.addEventListener('input', function() {
+    const frac = +this.value / 8;
+    document.getElementById('colsample-val').textContent = frac.toFixed(2);
+    drawColSample(frac);
+  });
+  drawColSample(0.75);
+})();
+
+// ============================================================
+// 7. OVERFITTING & EARLY STOPPING
+// ============================================================
+(function() {
+  const ctx = document.getElementById('early-stop-chart').getContext('2d');
+  const maxRounds = 200;
+
+  function generateCurves(n) {
+    const train = [], val = [];
+    for (let i = 1; i <= n; i++) {
+      train.push(3.0 * Math.exp(-0.025 * i) + 0.05);
+      const valLoss = 2.5 * Math.exp(-0.02 * i) + 0.15 + 0.0003 * Math.max(0, i - 50) * Math.max(0, i - 50) / 100;
+      val.push(valLoss);
+    }
+    return { train, val };
+  }
+
+  const bestRound = 65;
+  const curves = generateCurves(maxRounds);
+  const labels = Array.from({length: maxRounds}, (_, i) => i + 1);
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Training Loss', data: curves.train, borderColor: C.accent, borderWidth: 2, pointRadius: 0, tension: 0.3 },
+        { label: 'Validation Loss', data: curves.val, borderColor: C.red, borderWidth: 2, pointRadius: 0, tension: 0.3 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, labels: { boxWidth: 12, usePointStyle: true, pointStyle: 'line', padding: 16 } },
+        annotation: {}
+      },
+      scales: {
+        x: { title: { display: true, text: 'Boosting Rounds', color: C.textDim } },
+        y: { title: { display: true, text: 'Loss', color: C.textDim }, min: 0 }
+      }
+    },
+    plugins: [{
+      id: 'earlyStopLine',
+      afterDraw(chart) {
+        const n = +document.getElementById('early-stop-slider').value;
+        const minVal = Math.min(...curves.val.slice(0, n));
+        const minIdx = curves.val.slice(0, n).indexOf(minVal);
+        const xScale = chart.scales.x;
+        const yScale = chart.scales.y;
+        const ctx = chart.ctx;
+
+        if (minIdx >= 0 && minIdx < n) {
+          const xPx = xScale.getPixelForValue(minIdx);
+          ctx.save();
+          ctx.strokeStyle = C.orange;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(xPx, yScale.top);
+          ctx.lineTo(xPx, yScale.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = C.orange;
+          ctx.font = 'bold 11px Inter';
+          ctx.fillText(`Best: ${minIdx + 1}`, xPx + 5, yScale.top + 15);
+          ctx.restore();
+        }
+      }
+    }]
+  });
+
+  document.getElementById('early-stop-slider').addEventListener('input', function() {
+    const n = +this.value;
+    document.getElementById('early-stop-val').textContent = n;
+    const curves = generateCurves(n);
+    chart.data.labels = Array.from({length: n}, (_, i) => i + 1);
+    chart.data.datasets[0].data = curves.train;
+    chart.data.datasets[1].data = curves.val;
+    chart.update();
+
+    const minVal = Math.min(...curves.val);
+    const bestR = curves.val.indexOf(minVal) + 1;
+    document.getElementById('early-stop-info').innerHTML =
+      `<strong>Early stopping at round ${bestR}:</strong> Validation loss reached its minimum (${minVal.toFixed(3)}) here. ${n > bestR + 20 ? 'The gap between train and val loss shows overfitting.' : 'Still converging.'}`;
+  });
+})();
+
+// ============================================================
+// 8. FEATURE IMPORTANCE
+// ============================================================
+(function() {
+  const ctx = document.getElementById('importance-chart').getContext('2d');
+  const features = ['Living Area (sqft)', 'Overall Quality', 'Garage Area', 'Year Built', 'Total Basement', 'Full Bathrooms', 'Lot Area', 'Bedrooms'];
+  const importance = {
+    gain:      [0.42, 0.28, 0.09, 0.07, 0.05, 0.04, 0.03, 0.02],
+    cover:     [0.18, 0.22, 0.12, 0.15, 0.11, 0.08, 0.09, 0.05],
+    frequency: [0.14, 0.18, 0.15, 0.12, 0.13, 0.10, 0.11, 0.07]
+  };
+
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: features,
+      datasets: [{
+        data: importance.gain,
+        backgroundColor: features.map((_, i) => {
+          const alpha = 1 - i * 0.1;
+          return `rgba(108, 99, 255, ${alpha})`;
+        }),
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { min: 0, max: 0.5, title: { display: true, text: 'Importance', color: C.textDim } },
+        y: { ticks: { font: { size: 11 } } }
+      }
+    }
+  });
+
+  window.showImportance = function(type) {
+    chart.data.datasets[0].data = importance[type];
+    const maxVal = Math.max(...importance[type]);
+    chart.options.scales.x.max = Math.ceil(maxVal * 10) / 10 + 0.05;
+    chart.update();
+    document.querySelectorAll('#feature-importance .btn-group .btn').forEach(b => {
+      b.classList.toggle('active', b.textContent.toLowerCase() === type);
+    });
+  };
+})();
+
+// ============================================================
+// 9. HYPERPARAMETER CHEAT SHEET
+// ============================================================
+(function() {
+  const params = [
+    { name: 'max_depth', desc: 'Maximum tree depth. Controls model complexity. Deeper trees can fit more patterns but overfit easier.', default: '6', effect: 'Higher = more complex' },
+    { name: 'learning_rate', desc: 'Shrinkage factor applied to each tree. Lower values need more trees but generalize better.', default: '0.3', effect: 'Lower = more robust' },
+    { name: 'n_estimators', desc: 'Number of boosting rounds (trees). More trees reduce bias, but past a point just overfit.', default: '100', effect: 'Higher = more capacity' },
+    { name: 'min_child_weight', desc: 'Minimum sum of instance weight in a child. Acts as regularization to prevent learning noise.', default: '1', effect: 'Higher = more conservative' },
+    { name: 'subsample', desc: 'Fraction of training samples used per tree. Like dropout for trees — reduces overfitting.', default: '1.0', effect: 'Lower = more stochastic' },
+    { name: 'colsample_bytree', desc: 'Fraction of features randomly selected for each tree. Decorrelates trees in the ensemble.', default: '1.0', effect: 'Lower = more diverse' },
+    { name: 'reg_alpha', desc: 'L1 regularization on leaf weights. Encourages sparsity — some leaves get zeroed out.', default: '0', effect: 'Higher = sparser leaves' },
+    { name: 'reg_lambda', desc: 'L2 regularization on leaf weights. Smooths predictions by shrinking weights toward zero.', default: '1', effect: 'Higher = smoother' }
+  ];
+
+  const grid = document.getElementById('param-grid');
+  params.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'param-card';
+    card.innerHTML = `
+      <div class="param-name">${p.name}</div>
+      <div class="param-desc">${p.desc}</div>
+      <div class="param-default">Default: <span>${p.default}</span> | ${p.effect}</div>
+    `;
+    grid.appendChild(card);
+  });
+})();
+
+// ============================================================
+// 10. COMPARISON TREE GROWTH VISUALS
+// ============================================================
+(function() {
+  // Level-wise tree (breadth-first, complete levels)
+  function drawLevelWise() {
+    const svg = d3.select('#level-wise-svg');
+    const nodes = [
+      {x:100,y:20}, {x:50,y:60}, {x:150,y:60},
+      {x:25,y:100}, {x:75,y:100}, {x:125,y:100}, {x:175,y:100}
+    ];
+    const edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]];
+    edges.forEach(([a,b]) => {
+      svg.append('line').attr('x1',nodes[a].x).attr('y1',nodes[a].y).attr('x2',nodes[b].x).attr('y2',nodes[b].y)
+        .attr('stroke',C.border).attr('stroke-width',2);
+    });
+    nodes.forEach((n,i) => {
+      svg.append('circle').attr('cx',n.x).attr('cy',n.y).attr('r',10)
+        .attr('fill', i < 3 ? 'rgba(108,99,255,0.3)' : 'rgba(108,99,255,0.15)')
+        .attr('stroke',C.accent).attr('stroke-width',1.5);
+    });
+    // Level indicators
+    svg.append('text').attr('x',190).attr('y',24).text('L0').attr('fill',C.textDim).attr('font-size','9px').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',190).attr('y',64).text('L1').attr('fill',C.textDim).attr('font-size','9px').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',190).attr('y',104).text('L2').attr('fill',C.textDim).attr('font-size','9px').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',100).attr('y',145).text('All nodes at each level').attr('fill',C.textDim).attr('font-size','9px').attr('text-anchor','middle').attr('font-family','Inter');
+  }
+
+  // Leaf-wise tree (asymmetric, follows best split)
+  function drawLeafWise() {
+    const svg = d3.select('#leaf-wise-svg');
+    const nodes = [
+      {x:100,y:20}, {x:50,y:60}, {x:150,y:60},
+      {x:125,y:100}, {x:175,y:100},
+      {x:162,y:140}
+    ];
+    const edges = [[0,1],[0,2],[2,3],[2,4],[4,5]];
+    edges.forEach(([a,b]) => {
+      svg.append('line').attr('x1',nodes[a].x).attr('y1',nodes[a].y).attr('x2',nodes[b].x).attr('y2',nodes[b].y)
+        .attr('stroke',C.border).attr('stroke-width',2);
+    });
+    nodes.forEach((n,i) => {
+      const isDeep = i >= 3;
+      svg.append('circle').attr('cx',n.x).attr('cy',n.y).attr('r',10)
+        .attr('fill', isDeep ? 'rgba(22,199,132,0.3)' : 'rgba(22,199,132,0.15)')
+        .attr('stroke',C.green).attr('stroke-width',1.5);
+    });
+    // Arrow showing best leaf
+    svg.append('text').attr('x',30).attr('y',64).text('Leaf').attr('fill',C.textDim).attr('font-size','9px').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',100).attr('y',155).text('Deepest where gain is highest').attr('fill',C.textDim).attr('font-size','9px').attr('text-anchor','middle').attr('font-family','Inter');
+  }
+
+  // Symmetric tree (oblivious - all nodes at same level use same split)
+  function drawSymmetric() {
+    const svg = d3.select('#symmetric-svg');
+    const nodes = [
+      {x:100,y:20}, {x:50,y:60}, {x:150,y:60},
+      {x:25,y:100}, {x:75,y:100}, {x:125,y:100}, {x:175,y:100}
+    ];
+    const edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]];
+    edges.forEach(([a,b]) => {
+      svg.append('line').attr('x1',nodes[a].x).attr('y1',nodes[a].y).attr('x2',nodes[b].x).attr('y2',nodes[b].y)
+        .attr('stroke',C.border).attr('stroke-width',2);
+    });
+    nodes.forEach((n,i) => {
+      svg.append('circle').attr('cx',n.x).attr('cy',n.y).attr('r',10)
+        .attr('fill','rgba(245,166,35,0.15)')
+        .attr('stroke',C.orange).attr('stroke-width',1.5);
+    });
+    // Same split label
+    svg.append('text').attr('x',50).attr('y',45).text('x < 3').attr('fill',C.orange).attr('font-size','9px').attr('text-anchor','middle').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',150).attr('y',45).text('x < 3').attr('fill',C.orange).attr('font-size','9px').attr('text-anchor','middle').attr('font-family','JetBrains Mono');
+    svg.append('text').attr('x',100).attr('y',145).text('Same split at each level').attr('fill',C.textDim).attr('font-size','9px').attr('text-anchor','middle').attr('font-family','Inter');
+  }
+
+  drawLevelWise();
+  drawLeafWise();
+  drawSymmetric();
+})();
+
+// Speed comparison chart
+(function() {
+  const ctx = document.getElementById('speed-chart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['LightGBM', 'XGBoost', 'CatBoost'],
+      datasets: [{
+        data: [1.0, 1.8, 2.2],
+        backgroundColor: [C.green, C.accent, C.orange],
+        borderRadius: 8,
+        borderSkipped: false,
+        barPercentage: 0.6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { title: { display: true, text: 'Relative Training Time', color: C.textDim }, min: 0, max: 3 },
+        x: { ticks: { font: { weight: 'bold' } } }
+      }
+    }
+  });
+})();
+
+// ============================================================
+// SMOOTH SCROLL NAV
+// ============================================================
+document.querySelectorAll('nav a[href^="#"]').forEach(a => {
+  a.addEventListener('click', function(e) {
+    e.preventDefault();
+    const target = document.querySelector(this.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+</script>
+</body>
+</html>
