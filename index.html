@@ -319,6 +319,13 @@ pre.code-block .num { color: var(--cyan); }
 .mini-tree .branch {
   width: 1px; height: 12px; background: var(--border);
 }
+
+/* Chart descriptions */
+.chart-desc {
+  font-size: 0.8rem; color: var(--text-dim); font-style: italic;
+  font-weight: 400; max-width: 700px; margin-top: 0.85rem;
+  line-height: 1.6;
+}
 </style>
 </head>
 <body>
@@ -379,6 +386,7 @@ pre.code-block .num { color: var(--cyan); }
       <div class="legend-item"><div class="legend-dot" style="background:rgba(108,99,255,0.15);"></div> Region A</div>
       <div class="legend-item"><div class="legend-dot" style="background:rgba(22,199,132,0.15);"></div> Region B</div>
     </div>
+    <p class="chart-desc">The scatter plot shows two classes (green = positive, red = negative) in 2D feature space. Dashed lines show where the decision tree splits the space. Each rectangular region is assigned to whichever class is more common within it.</p>
   </div>
 
   <pre class="code-block"><span class="kw">from</span> sklearn.tree <span class="kw">import</span> <span class="fn">DecisionTreeClassifier</span>
@@ -408,6 +416,7 @@ predictions = tree.<span class="fn">predict</span>(X_test)</pre>
     <div id="ensemble-desc" class="callout" style="margin-top:1rem;">
       <strong>Single Tree:</strong> High variance, jagged boundaries. Prone to overfitting the noise in training data.
     </div>
+    <p class="chart-desc">Compare how decision boundaries evolve. A single tree creates blocky regions. Random Forest averages many trees for smoother boundaries. Boosting sequentially corrects errors, creating increasingly refined boundaries. Use the slider to add trees.</p>
   </div>
 
   <div class="viz-card">
@@ -467,6 +476,7 @@ predictions = tree.<span class="fn">predict</span>(X_test)</pre>
     <div id="boost-explanation" class="callout">
       <strong>Round 0:</strong> We start with the simplest model: predict the mean of all y values. The residuals (actual - predicted) show how far off we are.
     </div>
+    <p class="chart-desc">Left chart: blue dots are actual data points, the green line is the model's current prediction. Right chart: residuals (errors) as bars — positive bars mean underprediction, negative bars mean overprediction. Use the slider or Play button to watch residuals shrink as boosting rounds are added.</p>
   </div>
 
   <div class="viz-card">
@@ -529,6 +539,7 @@ preds = model.<span class="fn">predict</span>(X_test)</pre>
       <div class="legend-item"><div class="legend-dot" style="background:var(--accent);"></div> lr = 0.1</div>
       <div class="legend-item"><div class="legend-dot" style="background:var(--green);"></div> lr = 0.05</div>
     </div>
+    <p class="chart-desc">Each colored line shows how training loss decreases with boosting rounds at a different learning rate. Lower learning rates (blue, green) converge more slowly but reach better final loss. Higher rates (red) converge fast but plateau early or overfit.</p>
   </div>
 
   <pre class="code-block"><span class="cm"># Lower learning rate + more trees = better generalization</span>
@@ -624,6 +635,7 @@ model_fast    = xgb.<span class="fn">XGBRegressor</span>(learning_rate=<span cla
     <div id="early-stop-info" class="callout">
       <strong>Early stopping at round 65:</strong> Validation loss reached its minimum here. Continuing beyond this point means memorizing noise.
     </div>
+    <p class="chart-desc">Blue line = training loss (always decreasing). Red line = validation loss (decreases then increases). The vertical dashed line marks the optimal stopping point where validation loss is minimized. Beyond this point, the model memorizes training data.</p>
   </div>
 
   <pre class="code-block">model = xgb.<span class="fn">XGBRegressor</span>(n_estimators=<span class="num">1000</span>, early_stopping_rounds=<span class="num">10</span>)
@@ -652,6 +664,7 @@ model.<span class="fn">fit</span>(
     <div class="chart-container" style="max-width: 700px;">
       <canvas id="importance-chart" height="320"></canvas>
     </div>
+    <p class="chart-desc">Horizontal bars show each feature's importance. Toggle between Gain (how much a feature improves predictions when used), Cover (how many data points a feature affects), and Frequency (how often a feature appears in trees). These can rank features very differently.</p>
   </div>
 
   <pre class="code-block">model.<span class="fn">fit</span>(X_train, y_train)
@@ -696,6 +709,7 @@ xgb.<span class="fn">plot_importance</span>(model, importance_type=<span class="
         <div style="font-size:0.82rem; font-weight:600; color:var(--orange); margin-top:0.5rem;">Symmetric (CatBoost)</div>
       </div>
     </div>
+    <p class="chart-desc">Level-wise (XGBoost) grows all nodes at the same depth before going deeper — balanced but potentially wasteful. Leaf-wise (LightGBM) always splits the leaf with highest loss reduction — faster but risks overfitting. Symmetric (CatBoost) forces identical splits at each level — naturally regularized.</p>
   </div>
 
   <div class="viz-card">
